@@ -23,7 +23,7 @@ export default class Webhook {
     name: string;
     url: string;
     enabled: boolean;
-    messageFormat: number;
+    messageFormat: WebhookMessageFormat|number;
     webhookTriggers: string[];
     optionalHeaders: object[];
 
@@ -73,7 +73,7 @@ export default class Webhook {
 
     /**
      * Sets the message format.
-     * @param {number} format - The message format (0 for JSON, 1 for XML).
+     * @param {number} format - The message format (0 for General, 1 for Discord).
      * @returns {Webhook} The current Webhook instance for method chaining.
      */
     setMessageFormat(format: WebhookMessageFormat|number): Webhook {

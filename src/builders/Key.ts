@@ -1,29 +1,10 @@
-
-/**
- * @enum ServerPermissions
- * Enum representing the permissions that can be granted to a server.
- * Each permission corresponds to a specific action that can be performed on the server.
- */
-
-export enum ServerPermissions {
-    VIEW_STATS = "viewStats",
-    VIEW_CONSOLE = "viewConsole",
-    USE_CONSOLE = "useConsole",
-    USE_SERVER_ACTIONS = "useServerActions",
-    EDIT_SERVER = "editServer",
-    VIEW_BACKUPS = "viewBackups",
-    CREATE_BACKUP = "createBackup",
-    EDIT_BACKUP = "editBackup",
-    DELETE_BACKUPS = "deleteBackups",
-    TRIGGER_BACKUP = "triggerBackup",
-    VIEW_SCHEDULER_TASKS = "viewSchedulerTasks",
-}
+import { CustomServerPermissions, ServerPermissions } from "./Permissions";
 
 export default class Key {
     name: string;
     isAdmin?: boolean;
     hasAccessToAllServers?: boolean;
-    customServerPermissions?: Record<string, Record<ServerPermissions, boolean>>;
+    customServerPermissions?: CustomServerPermissions;
     
     /**
      * Creates a new Key instance.
@@ -75,7 +56,7 @@ export default class Key {
      * @param {Record<ServerPermissions, boolean>} permissions - The permissions to set for the server.
      * @returns {Key} The current Key instance for method chaining.
      */
-    addCustomServerPermission(serverId: string, permissions: Record<ServerPermissions, boolean>): Key {
+    addCustomServerPermission(serverId: string, permissions: Partial<Record<ServerPermissions, boolean>>): Key {
         if (!this.customServerPermissions) {
             this.customServerPermissions = {};
         }

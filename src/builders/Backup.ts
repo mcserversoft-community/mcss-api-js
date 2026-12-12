@@ -9,6 +9,18 @@ export enum Compression {
     NONE = 2
 }
 
+/**
+ * @enum BackupStatus
+ *   Enum for the last status of a backup
+ */
+export enum BackupStatus {
+    NEVER_RUN = 0,
+    IN_PROGRESS = 1,
+    COMPLETED = 2,
+    FAILED = 3,
+    CANCELED = 4
+}
+
 export default class Backup {
     name: string;
     destination: string;

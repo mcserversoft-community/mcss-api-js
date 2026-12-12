@@ -11,5 +11,4 @@ test/
 /blob-report/
 /playwright/.cache/
 docs/
-docs/
 bun.lock

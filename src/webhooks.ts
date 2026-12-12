@@ -1,31 +1,16 @@
 import { AxiosInstance } from "axios";
 
 import { AppResponse } from "./types";
+import { buildResponse } from "./response";
+import { toPathId } from "./path";
+
 import Webhook from "./builders/Webhook";
 
 export default class Webhooks {
-    #instance: any;
+    #instance: AxiosInstance;
+
     constructor(instance: AxiosInstance) {
         this.#instance = instance;
-    }
-
-    private generateResponse(code: number, data?: any): AppResponse {
-        switch(code) {
-            case 200:
-                return { status: 200, data };
-            case 204:
-                return { status: 204, data: {} }
-            case 400:
-                return { status: 400, error: { message: 'Invaild Section' } }
-            case 401:
-                return { status: 401, error: { message: 'Incorrect API key' } }
-            case 403:
-                return { status: 403, error: { message: 'You do not have permission to access this server' } }
-            case 404:
-                return { status: 404, error: { message: 'Server not found' } }
-            default: 
-                return { status: code, error: { message: 'An unexpected error occured' } }
-        }
     }
 
     /**
@@ -35,17 +20,17 @@ export default class Webhooks {
      */
     async create(webhook: Webhook): Promise<AppResponse> {
         const response = await this.#instance.post(`webhooks`, webhook.toJSON());
-        return this.generateResponse(response.status, response.data);
+        return buildResponse(response.status, response.data);
     }
 
     /**
      * Get a webhook by its ID
-     * @param {string|null} webhookId The ID of the webhook to get, or null to get all webhooks
+     * @param {string|null} webhookId The ID of the webhook to get, leave empty to get all webhooks
      * @returns {Promise<AppResponse>} The response from the API
      */
-    async get(webhookId: string|null): Promise<AppResponse> {
-        const response = await this.#instance.get(`webhooks/${webhookId}`);
-        return this.generateResponse(response.status, response.data);
+    async get(webhookId?: string|null): Promise<AppResponse> {
+        const response = await this.#instance.get(webhookId ? `webhooks/${toPathId(webhookId)}` : `webhooks`);
+        return buildResponse(response.status, response.data);
     }
 
     /**
@@ -55,8 +40,8 @@ export default class Webhooks {
      * @returns {Promise<AppResponse>} The response from the API
      */
     async edit(webhookId: string, webhook: Webhook): Promise<AppResponse> {
-        const response = await this.#instance.put(`webhooks/${webhookId}`, webhook.toJSON());
-        return this.generateResponse(response.status, response.data);
+        const response = await this.#instance.put(`webhooks/${toPathId(webhookId)}`, webhook.toJSON());
+        return buildResponse(response.status, response.data);
     }
 
     /**
@@ -65,7 +50,7 @@ export default class Webhooks {
      * @returns {Promise<AppResponse>} The response from the API
      */
     async delete(webhookId: string): Promise<AppResponse> {
-        const response = await this.#instance.delete(`webhooks/${webhookId}`);
-        return this.generateResponse(response.status, response.data);
+        const response = await this.#instance.delete(`webhooks/${toPathId(webhookId)}`);
+        return buildResponse(response.status, response.data);
     }
 }

@@ -10,9 +10,9 @@
 
 </div>
 
-A powerful and easy-to-use JavaScript/TypeScript package to interact with the [MCSS (MC Server Soft) API](https://www.mcserversoft.com/). This library provides a complete interface for managing Minecraft servers, users, backups, scheduled tasks, API keys, and webhooks.
+A JavaScript/TypeScript package to interact with the [MCSS (MC Server Soft) API](https://docs.mcserversoft.com/apis/v2). It manages Minecraft servers, users, backups, scheduled tasks, API keys, and webhooks. It targets API v2 of MCSS 13.7.0 and higher.
 
-## 🔗 Useful Links
+## Useful Links
 
 - **Website**: [https://mcserversoft.com](https://mcserversoft.com)
 - **MCSS Documentation**: [MCSS Documentation](https://docs.mcserversoft.com/)
@@ -20,30 +20,28 @@ A powerful and easy-to-use JavaScript/TypeScript package to interact with the [M
 - **Documentation**: [https://mcserversoft-community.github.io/mcss-api-js/](https://mcserversoft-community.github.io/mcss-api-js/)
 - **GitHub**: [https://github.com/mcserversoft-community/mcss-api-js](https://github.com/mcserversoft-community/mcss-api-js)
 
-## 📦 Installation
-
-You can install the package using your preferred package manager:
+## Installation
 
 ```bash
+# Using bun
+bun add @mcserversoft/mcss-api
 # Using npm
 npm install @mcserversoft/mcss-api
 # Using pnpm
 pnpm add @mcserversoft/mcss-api
-# Using bun
-bun install @mcserversoft/mcss-api
 ```
 
-## 🚀 Quick Start
-
-First, you need to create a new `Client` instance:
+## Quick Start
 
 ```javascript
 import { Client } from '@mcserversoft/mcss-api';
 
-const client = new Client("127.0.0.1", 8080, "YOUR_API_KEY", true);
+const client = new Client("127.0.0.1", 25560, "YOUR_API_KEY", true);
 ```
 
-The `client` object is your main entry point and provides access to:
+The API must be enabled in MCSS, and every request is authenticated with your API key.
+
+The `client` object is the main entry point:
 
 - **Modules**:
     - `client.servers`: Manage servers.
@@ -51,291 +49,209 @@ The `client` object is your main entry point and provides access to:
     - `client.webhooks`: Manage webhooks.
     - `client.apikeys`: Manage API keys.
 - **Direct Methods**:
-    - `client.getStats()`: Get panel stats.
+    - `client.getStats()`: Get the MCSS and API version.
     - `client.getServers()`: Get all servers.
-    - `client.getServerCount()`: Get server count.
+    - `client.getServerCount()`: Get the server count.
     - `client.getSettings()`: Get MCSS settings.
     - `client.updateSettings()`: Update MCSS settings.
 
-## ✨ Builder Classes
+## Responses
 
-This library includes builder classes to make creating complex objects straightforward. These builders use a fluent interface, allowing you to chain methods together.
+Methods resolve to an `AppResponse`:
 
-- `Server`: For creating new server configurations.
-- `User`: For creating new users.
-- `Backup`: For creating new backup configurations.
-- `Task`: For creating new scheduled tasks.
-- `Key`: For creating new API keys.
-
-### Example Usage of a Builder
-
-```javascript
-import { Backup, Compression } from '@mcserversoft/mcss-api';
-
-const newBackup = new Backup("My Important Backup", "local_destination")
-    .setCompression(Compression.HIGH)
-    .setSuspend(true)
-    .setDeleteOldBackups(true);
-
-// You can then use this `newBackup` object in the API methods.
-// For example:
-// await server.backups.create(newBackup);
+```typescript
+{
+    status: number,
+    data?: any,
+    error?: { message: string }
+}
 ```
 
-## 🎮 Server Management
+`status` is the HTTP status code. Successful create requests return `201`, and a mass server action that partly fails returns `207`.
 
-When you fetch a server, you get a `ServerObject` which has its own methods and properties.
+`client.servers.get()` and `client.getServers()` resolve to `ServerObject` instances on success and to an `AppResponse` on failure.
+
+## Server Management
 
 ### The `ServerObject`
 
-A `ServerObject` contains all the information about a server, as well as instance-specific modules for backups and scheduling.
-
-- **Properties**: `id`, `name`, `status`, `players`, `maxPlayers`, etc.
+- **Properties**: `serverId`, `status`, `name`, `description`, `pathToFolder`, `folderName`, `type`, `creationDate`, `isSetToAutoStart`, `forceSaveOnStop`, `keepOnline`, `javaAllocatedMemory`, `javaStartupLine`. The HTTP status code of the request is in `statusCode`.
 - **Modules**:
-    - `server.backups`: Manage backups for this specific server.
-    - `server.scheduler`: Manage scheduled tasks for this specific server.
+    - `server.backups`: Manage backups for this server.
+    - `server.scheduler`: Manage scheduled tasks for this server.
 - **Methods**:
-    - `server.getStats()`: Get server-specific stats.
-    - `server.execute()`: Execute commands or actions.
-    - `server.edit()`: Edit the server's properties.
+    - `server.getStats()`: Get server stats.
+    - `server.getIcon()`: Get the server icon as binary data.
+    - `server.execute()`: Run an action or commands.
+    - `server.edit()`: Edit the server.
+    - `server.getConsole()`: Get console lines.
+    - `server.isConsoleOutdated()`: Check whether your console lines are outdated.
 
-### Get a specific server
+### Get a server
 
 ```javascript
-async function getServer() {
-    const server = await client.servers.get("YOUR_SERVER_ID");
-    if (server.status === 200) {
-        console.log(`Server Name: ${server.name}`);
-        console.log(`Status: ${server.status}`);
-        
-        // You can access backups and scheduler directly
-        const backups = await server.backups.get();
-        console.log('Backups:', backups.data);
-    }
-}
+import { ServerObject } from '@mcserversoft/mcss-api';
 
-getServer();
+const server = await client.servers.get("YOUR_SERVER_ID");
+if (server instanceof ServerObject) {
+    console.log(server.name, server.status);
+
+    const backups = await server.backups.get();
+    console.log(backups.data);
+}
 ```
 
-### Control server operations
+### Control servers
 
 ```javascript
 import { ServerAction } from '@mcserversoft/mcss-api';
 
-async function manageServer() {
-    const server = await client.servers.get("YOUR_SERVER_ID");
-    if (server.status === 200) {
-        // Start the server
-        const startResult = await server.execute(ServerAction.Start);
-        console.log('Start result:', startResult.status);
+await server.execute(ServerAction.Start);
+await server.execute("say Hello from the API!");
+await server.execute("say First", "say Second");
 
-        // Send a command
-        const commandResult = await server.execute("say Hello from the API!");
-        console.log('Command result:', commandResult.status);
-    }
-}
-
-manageServer();
+await client.servers.execute(["SERVER_ID_1", "SERVER_ID_2"], ServerAction.Stop);
 ```
 
-## 👥 User Management
+### Edit a server
 
 ```javascript
-import { User } from '@mcserversoft/mcss-api';
+import { KeepOnline } from '@mcserversoft/mcss-api';
 
-async function manageUsers() {
-    // Get all users
-    const usersResponse = await client.users.get();
-    if (usersResponse.status === 200) {
-        console.log('Users:', usersResponse.data);
-    }
-
-    // Create a new user using the User builder
-    const newUser = new User("testuser", "password123", true, false, false)
-        .setUsername("new-test-user")
-        .setPassword("securePassword123");
-
-    const createdUser = await client.users.createUser(newUser);
-    if (createdUser.status === 200) {
-        console.log('User created:', createdUser.data);
-    }
-}
-
-manageUsers();
+await server.edit({ description: "Survival", keepOnline: KeepOnline.Elevated });
 ```
 
-## 💾 Backup Management
+## User Management
+
+```javascript
+import { User, ServerPermissions } from '@mcserversoft/mcss-api';
+
+const users = await client.users.get();
+
+const newUser = new User("new-user", "securePassword123", true, false, false)
+    .addCustomServerPermission("YOUR_SERVER_ID", ServerPermissions.VIEW_STATS, true);
+
+const createdUser = await client.users.createUser(newUser);
+if (createdUser.status === 201) console.log(createdUser.data);
+```
+
+## Backup Management
 
 ```javascript
 import { Backup, Compression } from '@mcserversoft/mcss-api';
 
-async function manageBackups() {
-    const server = await client.servers.get("YOUR_SERVER_ID");
-    if (server.status === 200) {
-        // Get all backups for a server
-        const backupsResponse = await server.backups.get();
-        if (backupsResponse.status === 200) {
-            console.log('Backups:', backupsResponse.data);
-        }
+const newBackup = new Backup("My New Backup", "D:\\backups")
+    .setCompression(Compression.HIGH)
+    .setSuspend(true);
 
-        // Create a new backup using the Backup builder
-        const newBackup = new Backup("My New Backup", "local")
-            .setCompression(Compression.HIGH)
-            .setSuspend(true);
-            
-        const createdBackup = await server.backups.create(newBackup);
-        if (createdBackup.status === 200) {
-            console.log('Backup created:', createdBackup.data);
-        }
-    }
-}
+const createdBackup = await server.backups.create(newBackup);
+if (createdBackup.status === 201) console.log(createdBackup.data);
 
-manageBackups();
+const history = await server.backups.getHistory();
 ```
 
-## ⏰ Scheduled Tasks
+## Scheduled Tasks
 
 ```javascript
-import { Task, ServerAction } from '@mcserversoft/mcss-api';
+import { Task, TaskAction, PlayerRequirement } from '@mcserversoft/mcss-api';
 
-async function manageTasks() {
-    const server = await client.servers.get("YOUR_SERVER_ID");
-    if (server.status === 200) {
-        // Get all tasks for a server
-        const tasksResponse = await server.scheduler.getTasks();
-        if (tasksResponse.status === 200) {
-            console.log('Tasks:', tasksResponse.data);
-        }
+const tasks = await server.scheduler.getTasks();
 
-        // Create a new scheduled task using the Task builder
-        const newTask = new Task("Daily Restart", true, 0)
-            .setTiming(true, 86400) // Repeat every 24 hours
-            .addJob(ServerAction.Restart);
+const newTask = new Task("Daily Restart", true, PlayerRequirement.None)
+    .setInterval(true, 86400)
+    .addJob(TaskAction.Restart);
 
-        const createdTask = await server.scheduler.create(newTask);
-        if (createdTask.status === 200) {
-            console.log('Task created:', createdTask.data);
-        }
-    }
-}
-
-manageTasks();
+const createdTask = await server.scheduler.create(newTask);
+if (createdTask.status === 201) console.log(createdTask.data);
 ```
 
-## 🔑 API Key Management
+A task has one timing (`setFixedTime`, `setInterval`, or `setTimeless`) and one job (`addJob` or `addBackupJob`).
+
+## API Key Management
 
 ```javascript
 import { Key, ServerPermissions } from '@mcserversoft/mcss-api';
 
-async function manageApiKeys() {
-    // Get all API keys
-    const keysResponse = await client.apikeys.get();
-    if (keysResponse.status === 200) {
-        console.log('API Keys:', keysResponse.data);
-    }
+const keys = await client.apikeys.get();
 
-    // Create a new API key using the Key builder
-    const newKey = new Key("My Test Key")
-        .setIsAdmin(false)
-        .setHasAccessToAllServers(false)
-        .addCustomServerPermission("YOUR_SERVER_ID", {
-            [ServerPermissions.VIEW_STATS]: true,
-            [ServerPermissions.USE_CONSOLE]: true,
-        });
+const newKey = new Key("My Test Key")
+    .setIsAdmin(false)
+    .setHasAccessToAllServers(false)
+    .addCustomServerPermission("YOUR_SERVER_ID", {
+        [ServerPermissions.VIEW_STATS]: true,
+        [ServerPermissions.USE_CONSOLE]: true,
+    });
 
-    const createdKey = await client.apikeys.create(newKey);
-    if (createdKey.status === 200) {
-        console.log('API Key created:', createdKey.data);
-    }
-}
+const createdKey = await client.apikeys.create(newKey);
+if (createdKey.status === 201) console.log(createdKey.data);
 
-manageApiKeys();
+await client.apikeys.rotate("API_KEY_ID");
+await client.apikeys.delete("API_KEY_ID");
 ```
 
-## 🪝 Webhook Management
+## Webhook Management
 
 ```javascript
-import { WebhookTrigger } from '@mcserversoft/mcss-api';
+import { Webhook, WebhookTrigger, WebhookMessageFormat } from '@mcserversoft/mcss-api';
 
-async function manageWebhooks() {
-    // Get all webhooks
-    const webhooksResponse = await client.webhooks.get();
-    if (webhooksResponse.status === 200) {
-        console.log('Webhooks:', webhooksResponse.data);
-    }
+const webhooks = await client.webhooks.get();
 
-    // Create a new webhook using the Webhook builder
-    const newWebhook = new Webhook("My Webhook", "https://example.com/webhook")
-        .setMessageFormat(0) // 0 for JSON
-        .setWebhookTriggers([WebhookTrigger.SERVER_STATUS_CHANGED])
-        .addOptionalHeader("X-Custom-Header", "SomeValue");
+const newWebhook = new Webhook("My Webhook", "https://example.com/webhook")
+    .setMessageFormat(WebhookMessageFormat.GENERAL)
+    .setWebhookTriggers([WebhookTrigger.SERVERSTATUSCHANGED])
+    .addOptionalHeader("X-Custom-Header", "SomeValue");
 
-    const createdWebhook = await client.webhooks.create(newWebhook);
-    if (createdWebhook.status === 200) {
-        console.log('Webhook created:', createdWebhook.data);
-    }
-}
-
-manageWebhooks();
+const createdWebhook = await client.webhooks.create(newWebhook);
+if (createdWebhook.status === 201) console.log(createdWebhook.data);
 ```
 
-## 📚 API Reference
+## Enums
 
-### Enums
-
-The library exports several enums to make working with specific values easier:
-
-- `GB`: Memory allocation for servers (e.g., `GB.ONE`).
-- `Compression`: Backup compression levels (`HIGH`, `LOW`, `NONE`).
-- `KeepOnline`: Server keep-online strategies.
-- `ServerAction`: Actions like `Start`, `Stop`, `Restart`.
+- `GB`: Memory allocation presets.
+- `KeepOnline`: Server keep online strategies.
+- `ServerAction`: Actions for servers.
 - `ServerFilter`: Filters for listing servers.
 - `ServerCountFilter`: Filters for counting servers.
-- `ServerType`: Specific server types (e.g., `VANILLA`, `PAPER`).
+- `ServerType`: Server type IDs.
 - `TaskFilter`: Filters for scheduled tasks.
+- `TaskAction`: Actions for scheduled tasks.
+- `PlayerRequirement`: Player requirement for scheduled tasks.
+- `Compression`: Backup compression levels.
+- `BackupStatus`: Last status of a backup.
 - `WebhookTrigger`: Events that trigger webhooks.
-- `WebhookMessageFormat`: Message formats for webhooks (e.g., `GENERAL`, `DISCORD`).
-- `ServerPermissions`: Permissions for API keys.
+- `WebhookMessageFormat`: Webhook message formats.
+- `ServerPermissions`: Permissions for users and API keys.
 
-## 📚 API Documentation
+## API Documentation
 
-For comprehensive API documentation with detailed examples, type definitions, and method signatures, visit our [TypeDoc documentation](https://mcserversoft-community.github.io/mcss-api-js/).
+See the [TypeDoc documentation](https://mcserversoft-community.github.io/mcss-api-js/) for type definitions and method signatures.
 
-### 🔧 Generate Documentation Locally
-
-To generate the documentation locally, run:
+To generate it locally:
 
 ```bash
-npm run docs
+bun run docs
 ```
-### Development Setup
+
+## Development Setup
 
 ```bash
-# Clone the repository
 git clone https://github.com/mcserversoft-community/mcss-api-js.git
-
-# Install dependencies
-npm install
-
-# Build the project
-npm run build
-
-# Run tests
-npm test
+bun install
+bun run build
 ```
 
-## 📋 Requirements
+## Requirements
 
-- Node.js 18.x or higher
-- MCSS (MC Server Soft) instance with API enabled
-- Valid API key with appropriate permissions
+- Bun, or Node.js 22 or higher
+- MCSS 13.7.0 or higher with the API enabled
+- An API key with the appropriate permissions
 
-## 🆘 Support
+## Support
 
-- 📖 **Documentation**: [TypeDoc Documentation](https://mcserversoft-community.github.io/mcss-api-js/)
-- 🐛 **Bug Reports**: [GitHub Issues](https://github.com/mcserversoft-community/mcss-api-js/issues)
+- **Documentation**: [TypeDoc Documentation](https://mcserversoft-community.github.io/mcss-api-js/)
+- **Bug Reports**: [GitHub Issues](https://github.com/mcserversoft-community/mcss-api-js/issues)
 
-## 📄 License
+## License
 
 This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
 
@@ -345,6 +261,6 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 
 **Made with ❤️ by the MCSS Community**
 
-[Website](https://mcserversoft.com) • [GitHub](https://github.com/mcserversoft-community) • [Documentation](https://mcserversoft-community.github.io/mcss-api-js/)
+[Website](https://mcserversoft.com) - [GitHub](https://github.com/mcserversoft-community) - [Documentation](https://mcserversoft-community.github.io/mcss-api-js/)
 
 </div>

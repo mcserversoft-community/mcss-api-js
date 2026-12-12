@@ -18,7 +18,7 @@ export enum GB {
 export enum KeepOnline {
     None = 0,
     Elevated = 1,
-    Agressive = 2
+    Aggressive = 2
 }
 
 export default class Server {
@@ -43,6 +43,7 @@ export default class Server {
         this.isSetToAutoStart = isSetToAutoStart;
         this.forceSaveOnStop = forceSaveOnStop;
         this.javaAllocatedMemory = javaAllocatedMemory;
+        this.keepOnline = keepOnline;
     }
 
     /**
@@ -79,7 +80,7 @@ export default class Server {
      *   Get the keep online setting
      * @returns {number|KeepOnline}
      */
-    public getKeepOnline(): object|KeepOnline { return this.keepOnline; }
+    public getKeepOnline(): number|KeepOnline { return this.keepOnline; }
 
     /**
      *   Set the name

@@ -1,24 +1,4 @@
-
-/**
- *   The permissions
- */
-export enum Permissions {
-    viewStats = "viewStats",
-    viewConsole = "viewConsole",
-    useConsole = "useConsole",
-    useServerActions = "useServerActions",
-    editServer = "editServer",
-    viewBackups = "viewBackups",
-    createBackup = "createBackup",
-    editBackup = "editBackup",
-    deleteBackups = "deleteBackups",
-    triggerBackup = "triggerBackup",
-    viewSchedulerTasks = "viewSchedulerTasks",
-    createSchedulerTasks = "createSchedulerTasks",
-    editSchedulerTask = "editSchedulerTask",
-    deleteSchedulerTasks = "deleteSchedulerTasks",
-    triggerSchedulerTask = "triggerSchedulerTask",
-}
+import { CustomServerPermissions, ServerPermissions } from "./Permissions";
 
 export default class User {
     username: string;
@@ -26,7 +6,7 @@ export default class User {
     enabled: boolean;
     isAdmin: boolean;
     hasAccessToAllServers: boolean;
-    customServerPermissions: object[] | null;
+    customServerPermissions: CustomServerPermissions;
 
     /**
      * 
@@ -37,13 +17,13 @@ export default class User {
      * @param hasAccessToAllServers 
      * @param customServerPermissions 
      */
-    constructor(username: string, password: string, enabled: boolean, isAdmin: boolean, hasAccessToAllServers: boolean, customServerPermissions?: object[]) {
+    constructor(username: string, password: string, enabled: boolean, isAdmin: boolean, hasAccessToAllServers: boolean, customServerPermissions?: CustomServerPermissions) {
         this.username = username;
         this.password = password;
         this.enabled = enabled;
         this.isAdmin = isAdmin;
         this.hasAccessToAllServers = hasAccessToAllServers;
-        this.customServerPermissions = customServerPermissions || [];
+        this.customServerPermissions = customServerPermissions || {};
     }
 
     /**
@@ -80,7 +60,7 @@ export default class User {
      *   Get the customServerPermissions
      * @returns {object[]}
      */
-    public getCustomServerPermissions(): object[] | null { return this.customServerPermissions; }
+    public getCustomServerPermissions(): CustomServerPermissions { return this.customServerPermissions; }
 
     /**
      *   Set the username
@@ -119,10 +99,10 @@ export default class User {
     
     /**
      *   Set the customServerPermissions
-     * @param {object[]} customServerPermissions - The customServerPermissions
+     * @param {CustomServerPermissions} customServerPermissions - The customServerPermissions
      * @returns {User}
      */
-    public setCustomServerPermissions(customServerPermissions: object[]): User {
+    public setCustomServerPermissions(customServerPermissions: CustomServerPermissions): User {
         this.customServerPermissions = customServerPermissions;
         return this;
     } 
@@ -130,13 +110,12 @@ export default class User {
     /**
      *   Add a custom server permission
      * @param {string} serverId - The server ID
-     * @param {Permissions|string} permissions - The permissions
+     * @param {ServerPermissions} permission - The permission
      * @param {boolean} value - The value
      * @returns {User}
      */
-    public addCustomServerPermission(serverId: any, permissions: Permissions|string, value: boolean): User {
-        if(!this.customServerPermissions) this.customServerPermissions = [];
-        this.customServerPermissions[serverId][permissions] = value;
+    public addCustomServerPermission(serverId: string, permission: ServerPermissions, value: boolean): User {
+        this.customServerPermissions[serverId] = { ...this.customServerPermissions[serverId], [permission]: value };
         return this;
     }
 
@@ -146,7 +125,6 @@ export default class User {
      * @returns {User}
      */
     public removeCustomServerPermission(serverId: string): User {
-        if(!this.customServerPermissions) return this;
         delete this.customServerPermissions[serverId];
         return this;
     }
@@ -160,7 +138,7 @@ export default class User {
             username: this.username,
             password: this.password,
             passwordRepeat: this.password,
-            email: this.enabled,
+            enabled: this.enabled,
             isAdmin: this.isAdmin,
             hasAccessToAllServers: this.hasAccessToAllServers,
             customServerPermissions: this.customServerPermissions

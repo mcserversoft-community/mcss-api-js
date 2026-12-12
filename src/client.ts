@@ -1,6 +1,8 @@
-import axios, { AxiosInstance } from 'axios';
+import { AxiosInstance } from 'axios';
 
 import { AppResponse } from './types';
+import { buildResponse } from './response';
+import { buildBaseUrl, createHttpClient, defaultTimeout } from './http';
 
 import Servers, { ServerObject } from './servers';
 import Users from './users';
@@ -81,7 +83,7 @@ export default class Client {
 
     apikeys: APIKeys;
 
-    constructor(ip: string, port: string|number|null, apiKey: string, https: boolean = true) {
+    constructor(ip: string, port: string|number|null, apiKey: string, https: boolean = true, timeout: number = defaultTimeout) {
 
         if(!ip || !port || !apiKey) throw new Error("Missing parameters");
 
@@ -89,37 +91,12 @@ export default class Client {
         this.#port = port;
         this.#https = https;
 
-        this.#instance = axios.create({
-            validateStatus: () => true,
-            baseURL: `${https ? "https" : "http"}://${ip}:${port ? port : ""}/api/v2/`,
-            headers: {
-                apiKey
-            }
-        });
+        this.#instance = createHttpClient(buildBaseUrl(ip, port, https), apiKey, timeout);
 
         this.servers = new Servers(this.#instance);
         this.users = new Users(this.#instance);
         this.webhooks = new Webhooks(this.#instance);
         this.apikeys = new APIKeys(this.#instance);
-    }
-    
-    private generateResponse(code: number, data?: any): AppResponse {
-        switch(code) {
-            case 200:
-                return { status: 200, data };
-            case 204:
-                return { status: 204, data: {} }
-            case 400:
-                return { status: 400, error: { message: 'Invaild Section' } }
-            case 401:
-                return { status: 401, error: { message: 'Incorrect API key' } }
-            case 403:
-                return { status: 403, error: { message: 'You do not have permission to access this server' } }
-            case 404:
-                return { status: 404, error: { message: 'Server not found' } }
-            default: 
-                return { status: code, error: { message: 'An unexpected error occured' } }
-        }
     }
 
     /**
@@ -127,8 +104,8 @@ export default class Client {
      * @returns {Promise<AppResponse>}
      */
     public async getStats(): Promise<AppResponse> {
-        const response = await this.#instance.get("/");
-        return this.generateResponse(response.status, response.data);
+        const response = await this.#instance.get("");
+        return buildResponse(response.status, response.data);
     }
 
     /**
@@ -137,31 +114,30 @@ export default class Client {
      * @returns {Promise<ServerObject[]|AppResponse>}
      */
     public async getServers(filter: ServerFilter|number = 0): Promise<ServerObject[]|AppResponse> {
-        const response = await this.#instance.get(`servers?filter=${filter}`);
-        let appResponse = this.generateResponse(response.status, response.data);
-        if(appResponse.status === 200) return appResponse.data?.map((server: any) => new ServerObject(this.#instance, 200, server));
-        return appResponse;
+        const response = await this.#instance.get(`servers`, { params: { filter } });
+        if(response.status !== 200) return buildResponse(response.status, response.data);
+        return response.data.map((server: any) => new ServerObject(this.#instance, response.status, server));
     }
 
     /**
-     * Get a server by id
+     * Get the amount of servers
      * @param {ServerCountFilter|number} filter - The filter to use
-     * @param {ServerType|string} serverType - The server type to use
+     * @param {ServerType|string} serverTypeId - The server type to use
      * @returns {Promise<AppResponse>}
      */
-    public async getServerCount(filter: ServerCountFilter|number = 0, serverType: ServerType|string): Promise<AppResponse> {
-        if(filter === ServerCountFilter.BYSERVERTYPE && !serverType) throw new Error("Missing serverType parameter");
-        const response = await this.#instance.get(`servers/count?filter=${filter}${serverType ? `&serverType=${serverType}` : ""}`);
-        return this.generateResponse(response.status, response.data);
+    public async getServerCount(filter: ServerCountFilter|number = 0, serverTypeId?: ServerType|string): Promise<AppResponse> {
+        if(filter === ServerCountFilter.BYSERVERTYPE && !serverTypeId) throw new Error("Missing serverTypeId parameter");
+        const response = await this.#instance.get(`servers/count`, { params: { filter, serverTypeId } });
+        return buildResponse(response.status, response.data);
     }
 
     /**
-     * Set MCSS settings
+     * Get MCSS settings
      * @returns {Promise<AppResponse>}
      */
     public async getSettings(): Promise<AppResponse> {
         const response = await this.#instance.get(`mcss/settings/All`);
-        return this.generateResponse(response.status, response.data);
+        return buildResponse(response.status, response.data);
     }
 
     /**
@@ -170,12 +146,9 @@ export default class Client {
      * @returns {Promise<AppResponse>}
      */
     public async updateSettings(deleteOldBackupsThreshold: number): Promise<AppResponse> {
-        if(!deleteOldBackupsThreshold) throw new Error("Missing deleteOldBackupsThreshold parameter");
-        const settings = {
-            deleteOldBackupsThreshold
-        }
-        const response = await this.#instance.patch(`mcss/settings`, settings);
-        return this.generateResponse(response.status, response.data);
+        if(deleteOldBackupsThreshold === undefined) throw new Error("Missing deleteOldBackupsThreshold parameter");
+        const response = await this.#instance.patch(`mcss/settings`, { deleteOldBackupsThreshold });
+        return buildResponse(response.status, response.data);
     }
 
     /**
@@ -189,8 +162,8 @@ export default class Client {
      * @returns {void}
      */
     public setIp(ip: string): void {
+        this.#instance.defaults.baseURL = buildBaseUrl(ip, this.#port, this.#https);
         this.#ip = ip;
-        this.#instance.defaults.baseURL = `${this.#https ? "https" : "http"}://${ip}:${this.#port ? this.#port : ""}/api/v2/`;
     }
 
     /**
@@ -198,8 +171,8 @@ export default class Client {
      * @returns {void}
      */
     public setPort(port: string|number): void {
+        this.#instance.defaults.baseURL = buildBaseUrl(this.#ip, port, this.#https);
         this.#port = port;
-        this.#instance.defaults.baseURL = `${this.#https ? "https" : "http"}://${this.#ip}:${port ? port : ""}/api/v2/`;
     }
 
     /**
@@ -207,8 +180,8 @@ export default class Client {
      * @returns {void}
      */
     public setHttps(https: boolean): void {
+        this.#instance.defaults.baseURL = buildBaseUrl(this.#ip, this.#port, https);
         this.#https = https;
-        this.#instance.defaults.baseURL = `${https ? "https" : "http"}://${this.#ip}:${this.#port ? this.#port : ""}/api/v2/`;
     }
 
 }
